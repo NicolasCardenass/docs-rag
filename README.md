@@ -21,8 +21,8 @@ page.
 - **Semantic search** — embeddings stored in ChromaDB, cosine similarity, top-k and per-document
   filters.
 - **Grounded answers with citations** — the LLM answers only from retrieved passages and cites them
-  as `[n]`; invalid citations are ignored and the model is not called when nothing relevant is
-  found.
+  as `[n]`; invalid citations are ignored, and the model is told to say so when the passages do not
+  contain the answer.
 - **Streaming** — answers are streamed with Server-Sent Events and can be stopped from the UI.
 - **Pluggable providers** — embeddings (mock, OpenAI, Ollama) and LLMs (mock, OpenAI, Anthropic,
   Ollama) selected by environment variables. The default mock providers run fully offline.
@@ -151,8 +151,15 @@ and smoke-tests upload, chat and the frontend.
   model make the app runnable and testable without API keys, and keep tests fast and reproducible.
 - **Citations as a contract.** Passages are numbered in the prompt, the system prompt requires
   `[n]` citations, and the backend validates them, so the UI can link every claim to its source.
-- **No context, no LLM call.** If retrieval finds nothing, the API answers that it could not find
-  the information instead of letting the model guess.
+- **When nothing relevant is found.** Search returns the closest passages even when they are
+  unrelated: there is no similarity cutoff, because no single value separated good from bad matches
+  with the mock embedder. The model is still called and the prompt asks it to say that the answer is
+  not in the documents. The mock model declines when no passage has at least half of the question's
+  keywords. It only compares words, so it can still be fooled by shared vocabulary or decline a
+  reworded question. It may also decline general questions such as "What is this document about?";
+  ask about something the document says instead, such as "What do inverters do?" with
+  `backend/eval/corpus/solar-power.md`. The model is skipped only when search returns no passage,
+  such as with an empty index.
 - **One embedder per index.** The vector collection records which model produced it and refuses a
   different one, preventing silently meaningless similarity scores.
 - **Streaming with SSE over POST.** Sources are sent first, then tokens; errors after the stream
@@ -202,6 +209,15 @@ Development history is tracked in [ROADMAP.md](./ROADMAP.md).
 faz perguntas em linguagem natural. As respostas são geradas por um LLM com base nos trechos mais
 relevantes dos documentos (técnica de RAG, _retrieval-augmented generation_), aparecem em tempo
 real (streaming) e trazem citações clicáveis que mostram o trecho, o arquivo e a página de origem.
+
+**Quando nada relevante é encontrado:** a busca sempre devolve os trechos mais próximos, mesmo sem
+relação com a pergunta, e o modelo é instruído a dizer que a resposta não está nos documentos. No
+modo offline, o modelo simulado recusa a pergunta quando nenhum trecho contém pelo menos metade das
+palavras-chave dela; como só compara palavras, ainda pode errar. Ele também pode recusar perguntas
+gerais, como "What is this document about?" ("Sobre o que é este documento?"); prefira perguntas
+sobre algo que o documento diz, como "What do inverters do?" com
+`backend/eval/corpus/solar-power.md`. O modelo só deixa de ser chamado quando a busca não devolve
+nenhum trecho, por exemplo com o índice vazio.
 
 **Destaques:** backend em Python com FastAPI e ChromaDB, frontend em Next.js, provedores de IA
 intercambiáveis (OpenAI, Anthropic, Ollama ou modo offline sem chave), script de avaliação de

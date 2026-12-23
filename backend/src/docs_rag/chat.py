@@ -82,8 +82,10 @@ class ChatService:
     ) -> ChatAnswer:
         """Answer ``question`` from the documents, citing the passages used.
 
-        When nothing relevant is retrieved the LLM is not called at all, which
-        avoids answers made up without context.
+        The LLM is not called when retrieval returns no passage, e.g. with an
+        empty index. Otherwise the closest passages are always sent, however
+        unrelated: there is no similarity cutoff, and the system prompt asks
+        the model to say when they do not contain the answer.
         """
         results = self.retrieve(question, top_k, document_ids)
         if not results:

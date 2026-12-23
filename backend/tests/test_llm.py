@@ -18,6 +18,7 @@ from docs_rag.llm import (
     create_chat_model,
 )
 from docs_rag.llm.base import split_system
+from docs_rag.llm.mock_provider import NO_ANSWER, _keywords
 from docs_rag.store import SearchResult
 
 MESSAGES = [
@@ -25,7 +26,7 @@ MESSAGES = [
     Message(
         "user",
         "Context:\n[1] Solar panels make electricity. They use cells.\n"
-        "[2] Inverters convert DC to AC.\n\nQuestion: How?",
+        "[2] Inverters convert DC to AC.\n\nQuestion: What do solar panels make?",
     ),
 ]
 
@@ -47,10 +48,25 @@ def test_split_system_separates_instructions() -> None:
 
 
 class TestMockChatModel:
-    def test_falls_back_to_first_sentences_when_question_has_no_overlap(self) -> None:
-        answer = MockChatModel().generate(MESSAGES)
+    def test_cites_only_the_passages_related_to_the_question(self) -> None:
+        assert MockChatModel().generate(MESSAGES) == "Solar panels make electricity. [1]"
 
-        assert answer == "Solar panels make electricity. [1] Inverters convert DC to AC. [2]"
+    @pytest.mark.parametrize(
+        "question",
+        [
+            "Who won the 1998 World Cup?",  # no word in common
+            "What is the current population of Mongolia?",  # shares only "current"
+            "How is it?",  # no keyword at all
+        ],
+    )
+    def test_declines_when_no_passage_is_related(self, question: str) -> None:
+        passage = "Panels produce direct current. An inverter converts it."
+        prompt = build_messages(
+            question, [SearchResult("a:0", "a", "solar.md", 1, 0, passage, 0.3)]
+        )
+
+        assert MockChatModel().generate(prompt) == NO_ANSWER
+        assert "".join(MockChatModel().stream(prompt)) == NO_ANSWER
 
     def test_picks_the_sentence_that_best_matches_the_question(self) -> None:
         passage = (
@@ -71,6 +87,26 @@ class TestMockChatModel:
             "A step-up transformer increases voltage for long-distance transmission, "
             "reducing losses. [2]"
         )
+
+    def test_answers_when_exactly_half_of_the_keywords_match(self) -> None:
+        passage = "Panels produce direct current. An inverter converts it."
+        results = [SearchResult("a:0", "a", "solar.md", 1, 0, passage, 0.3)]
+
+        half = build_messages("Inverter efficiency?", results)
+        third = build_messages("Inverter efficiency warranty?", results)
+
+        assert MockChatModel().generate(half) == "An inverter converts it. [1]"
+        assert MockChatModel().generate(third) == NO_ANSWER
+
+    def test_keywords_ignore_a_simple_plural(self) -> None:
+        assert _keywords("Inverters inverter losses") == {"inverter", "losse"}
+        assert _keywords("gas bus process status analysis") == {
+            "gas",
+            "bus",
+            "process",
+            "status",
+            "analysis",
+        }
 
     def test_ignores_source_headers_from_the_rag_prompt(self) -> None:
         prompt = build_messages(

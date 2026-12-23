@@ -8,7 +8,9 @@ from docs_rag.chat import (
     build_messages,
     cited_numbers,
 )
+from docs_rag.evaluation import DEFAULT_DIR
 from docs_rag.llm import LLMError, Message
+from docs_rag.llm.mock_provider import NO_ANSWER
 from docs_rag.retrieval import Retriever
 from docs_rag.store import SearchResult
 
@@ -105,6 +107,27 @@ def test_chat_endpoint_answers_with_citations(client: TestClient) -> None:
     assert first["document_id"] == document_id
     assert first["filename"] == "solar.md"
     assert first["page"] == 1
+
+
+def test_readme_example_is_answered_from_the_bundled_document(client: TestClient) -> None:
+    document = DEFAULT_DIR / "corpus" / "solar-power.md"
+    client.post("/documents", files={"file": (document.name, document.read_bytes())})
+
+    body = client.post("/chat", json={"question": "What do inverters do?"}).json()
+
+    # The question says "inverters"; the document only says "inverter".
+    assert "An inverter converts this direct current into alternating current" in body["answer"]
+    assert [source["cited"] for source in body["sources"]] == [True]
+
+
+def test_chat_endpoint_does_not_cite_unrelated_documents(client: TestClient) -> None:
+    client.post("/documents", files={"file": ("solar.md", SOLAR.encode())})
+
+    body = client.post("/chat", json={"question": "Who won the 1998 World Cup?"}).json()
+
+    assert body["answer"] == NO_ANSWER
+    # The closest passage is still returned, but not as support for the answer.
+    assert [source["cited"] for source in body["sources"]] == [False]
 
 
 def test_chat_endpoint_without_documents(client: TestClient) -> None:

@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from docs_rag.chat import NO_CONTEXT_ANSWER, ChatService
 from docs_rag.llm import LLMError, Message
+from docs_rag.llm.mock_provider import NO_ANSWER
 
 SOLAR = "Solar panels convert sunlight into electricity using photovoltaic cells."
 
@@ -42,6 +43,15 @@ def test_streams_sources_tokens_and_done(client: TestClient) -> None:
     assert done["answer"] == tokens
     assert done["cited"] == [1]
     assert done["model"] == "mock:extractive"
+
+
+def test_stream_does_not_cite_unrelated_documents(client: TestClient) -> None:
+    client.post("/documents", files={"file": ("solar.md", SOLAR.encode())})
+
+    events = read_events(client, {"question": "Who won the 1998 World Cup?"})
+
+    assert events[-1][1]["answer"] == NO_ANSWER
+    assert events[-1][1]["cited"] == []
 
 
 def test_streams_fallback_without_documents(client: TestClient) -> None:
