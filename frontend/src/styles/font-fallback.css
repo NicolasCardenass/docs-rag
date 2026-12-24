@@ -1,0 +1,49 @@
+/*
+ * Arial with Archivo's measurements, shown until the web font arrives so that no line moves when it
+ * does. "Archivo" is the second name in --font-sans, right after the web font "Archivo Variable".
+ * One face per voice (text, strong, title, name): size-adjust is the ratio between the widths of
+ * the interface's text in both fonts, and the overrides are Archivo's 0.878/0.210 divided by it.
+ */
+@font-face {
+  font-family: "Archivo";
+  font-weight: 100 499;
+  font-stretch: 62% 125%;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 98.47%;
+  ascent-override: 89.16%;
+  descent-override: 21.33%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Archivo";
+  font-weight: 500 900;
+  font-stretch: 62% 110%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 95.41%;
+  ascent-override: 92.02%;
+  descent-override: 22.01%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Archivo";
+  font-weight: 500 900;
+  font-stretch: 111% 122%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 119.99%;
+  ascent-override: 73.17%;
+  descent-override: 17.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Archivo";
+  font-weight: 500 900;
+  font-stretch: 123% 125%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 126.79%;
+  ascent-override: 69.25%;
+  descent-override: 16.56%;
+  line-gap-override: 0%;
+}

@@ -19,3 +19,4 @@
 - [x] CI (ruff, mypy, pytest, frontend lint/build)
 - [x] Evaluation script with a small question set
 - [x] Final README
+- [x] Shared visual identity with light and dark themes, linked sources and accessibility checks

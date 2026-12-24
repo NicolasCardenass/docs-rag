@@ -1,0 +1,102 @@
+/* Visual identity of Nicolas Cardenas: values shared by all his projects.
+ *
+ * Theme: follows the system. To pin it, set data-theme="light" or data-theme="dark" on <html>.
+ * Project: data-project="docs-rag" on <html> sets --accent and the blade of the mark.
+ * Each color is written once: light-dark(light, dark). The build rewrites light-dark() into
+ * custom properties, so older browsers get the same colors.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Base */
+  --ground: light-dark(#e3e7e6, #0e2a33);
+  --surface: light-dark(#f5f7f6, #153742);
+  --sunken: light-dark(#d5dbda, #0a212a);
+  --ink: light-dark(#0e2e38, #e6edec);
+  --muted: light-dark(#45606a, #a3b8bd);
+  --line: light-dark(#b7c2c3, #2f5461); /* divider, never the only border of a control */
+  --control: light-dark(#647a82, #7593a0); /* border of fields and buttons, 3:1 or more */
+
+  /* This project's color. The others have their own, on the same ground and ink. */
+  --accent-docs-rag: light-dark(#6f5900, #e9bc4b);
+
+  /* System states: always with text or an icon next to them. A warning has this project's color. */
+  --danger: light-dark(#b3202c, #ff9a97);
+  --warning: light-dark(#6f5900, #e9bc4b);
+  --success: light-dark(#1a6a33, #7dd08e);
+
+  /* Text on --ink, --accent, --danger, --warning or --success. */
+  --on-fill: light-dark(#f5f7f6, #0e2a33);
+
+  /* The mark is the same in both themes; only its blade changes, with the project. */
+  --mark-tile: #0e2e38;
+  --mark-bars: #e6edec;
+
+  /* Type */
+  --font-sans: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Red Hat Mono Variable", "Red Hat Mono", ui-monospace, Menlo, Consolas, monospace;
+  --word-space: 0.05em; /* Archivo's space is narrow; the name uses 0 */
+  --width-title: 120%;
+  --width-text: 100%;
+  --width-data: 88%;
+  --weight-text: 400;
+  --weight-strong: 600;
+  --weight-title: 680;
+
+  --text-sm: 0.875rem; /* 14px: the smallest size allowed */
+  --text-base: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.125rem;
+  --text-3xl: 3rem;
+  --leading-tight: 1.05;
+  --leading-title: 1.2;
+  --leading-text: 1.55;
+  --measure: 66ch;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-18: 4.5rem;
+  --space-28: 7rem;
+  --page: 70rem;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+
+  /* Shape */
+  --radius-control: 2px;
+  --radius-panel: 4px;
+  --radius-person: 50%;
+  --stroke-line: 1px;
+  --stroke-feeder: 3px;
+  --stroke-bus: 10px;
+  --stroke-bus-app: 6px;
+
+  --focus: 2px solid var(--ink);
+  --focus-offset: 3px;
+  --motion: 140ms ease-out;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-project="docs-rag"] {
+  --accent: var(--accent-docs-rag);
+  --mark-blade: #e9bc4b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}

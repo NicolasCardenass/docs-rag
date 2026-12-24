@@ -1,24 +1,30 @@
-import type { Metadata } from "next";
-import "@fontsource-variable/inter";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/archivo/standard.css";
+import "@fontsource-variable/red-hat-mono";
 import "./globals.css";
 import { ApiStatus } from "@/components/api-status";
+import { Mark } from "@/components/mark";
 
 export const metadata: Metadata = {
   title: "Docs RAG",
   description: "Chat with your documents using retrieval-augmented generation.",
 };
 
+export const viewport: Viewport = { colorScheme: "light dark" };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="flex min-h-full flex-col bg-white font-sans text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <header className="border-b border-zinc-200 dark:border-zinc-800">
-          <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
-            <span className="font-semibold tracking-tight">Docs RAG</span>
-            <ApiStatus />
-          </div>
+    <html lang="en" data-project="docs-rag">
+      <body className="flex min-h-dvh flex-col">
+        {/* Mark, name and busbar: the same top in every project of the family. */}
+        <header className="border-ink flex items-center gap-4 border-b-6 px-4 py-2">
+          <span className="flex min-h-11 items-center gap-3">
+            <Mark size={28} />
+            <span className="title text-lg">Docs RAG</span>
+          </span>
+          <ApiStatus />
         </header>
-        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">{children}</main>
+        <main className="flex flex-1 flex-col">{children}</main>
       </body>
     </html>
   );
