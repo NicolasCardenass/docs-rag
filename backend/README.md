@@ -74,21 +74,30 @@ curl -N -X POST http://localhost:8000/chat/stream \
 
 ## Evaluation
 
-[`eval/`](./eval) contains a small labelled set: three synthetic documents and questions annotated
-with the document that answers them and keywords the answer should contain. The evaluation script
-indexes the corpus into a temporary directory with the configured providers and reports:
+[`eval/`](./eval) contains a small labelled set: 12 synthetic documents (21 chunks), 24 questions
+annotated with the document that answers them and keywords the answer should contain, and 10
+questions that no document answers (`"expected_source": null`), some about unrelated topics and some
+close to the corpus. The evaluation script indexes the corpus into a temporary directory with the
+configured providers and reports:
 
 - **Hit rate@k**: share of questions whose expected document is among the top-k retrieved chunks.
 - **MRR** (mean reciprocal rank): rewards ranking the expected document first.
 - **Citation accuracy**: share of answers that cite a passage from the expected document.
 - **Keyword coverage**: share of expected keywords present in the answer.
+- **Refusal accuracy**: share of the unanswerable questions answered without citing any passage.
+- **False refusals**: share of the answerable questions answered without citing any passage.
+
+The first four and the last only consider the answerable questions. Keep the number of chunks well
+above `--top-k`: otherwise search returns the whole corpus and the hit rate is always 100%.
 
 ```bash
-uv run python -m docs_rag.evaluation --top-k 3 --json report.json --min-hit-rate 0.8
+uv run python -m docs_rag.evaluation --top-k 3 --json report.json --min-hit-rate 0.7
 ```
 
 With the offline mock providers (word-overlap embeddings and an extractive "model" that quotes the
-sentence best matching the question), the bundled set reaches a 100% hit rate@3, 0.81 MRR, 100%
-citation accuracy and 67% keyword coverage. Questions that need paraphrasing (e.g. "Why does RAG
-reduce hallucinations?") are where a real LLM makes the difference; run the same command with real
-providers to compare.
+sentence best matching the question), the bundled set reaches a 71% hit rate@3, 0.61 MRR, 54%
+citation accuracy, 25% keyword coverage, 90% refusal accuracy and 42% false refusals. Some errors
+are questions worded differently from the document, such as "How many vacation days do employees
+get?" when the handbook says "paid leave". The mock declines when no passage has half of the
+question's keywords, which blocks unrelated questions but also some valid ones. The numbers
+describe word matching only; run the same command with real providers to measure them.

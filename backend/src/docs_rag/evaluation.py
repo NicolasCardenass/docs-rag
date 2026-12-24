@@ -3,7 +3,7 @@
 Usage (from ``backend/``)::
 
     uv run python -m docs_rag.evaluation                    # default corpus and questions
-    uv run python -m docs_rag.evaluation --top-k 3 --json report.json --min-hit-rate 0.8
+    uv run python -m docs_rag.evaluation --top-k 3 --json report.json --min-hit-rate 0.7
 
 The corpus is indexed into a temporary directory with the providers
 configured in the environment (mock by default), so results are
@@ -28,31 +28,45 @@ DEFAULT_DIR = Path(__file__).resolve().parents[2] / "eval"
 
 class EvalCase(BaseModel):
     question: str
-    expected_source: str
-    """File name of the document that contains the answer."""
+    expected_source: str | None
+    """File name of the document that contains the answer, or null if none does."""
     expected_keywords: list[str] = []
 
 
 @dataclass(frozen=True, slots=True)
 class CaseResult:
     question: str
-    expected_source: str
+    expected_source: str | None
     retrieved_sources: list[str]
     rank: int | None
     """1-based position of the first chunk from the expected source, if retrieved."""
     cited_expected: bool
+    cited_any: bool
     keyword_coverage: float
     answer: str
 
 
 @dataclass(frozen=True, slots=True)
 class Summary:
+    """Averages over the question set.
+
+    Refusal accuracy only considers the unanswerable questions; every other
+    metric only considers the answerable ones.
+    """
+
     cases: int
+    unanswerable: int
+    chunks: int
+    """Chunks in the index. Hit rate says nothing when this is not well above ``top_k``."""
     top_k: int
     hit_rate: float
     mrr: float
     citation_accuracy: float
     keyword_coverage: float
+    false_refusals: float
+    """Share of answerable questions answered without citing any passage."""
+    refusal_accuracy: float | None
+    """Share of unanswerable questions answered without citing any passage."""
     embedder: str
     model: str
 
@@ -65,15 +79,25 @@ def keyword_coverage(answer: str, keywords: Sequence[str]) -> float:
     return sum(keyword.lower() in text for keyword in keywords) / len(keywords)
 
 
-def summarize(results: Sequence[CaseResult], top_k: int, embedder: str, model: str) -> Summary:
-    count = len(results) or 1
+def summarize(
+    results: Sequence[CaseResult], *, chunks: int, top_k: int, embedder: str, model: str
+) -> Summary:
+    answerable = [r for r in results if r.expected_source is not None]
+    unanswerable = [r for r in results if r.expected_source is None]
+    count = len(answerable) or 1
     return Summary(
         cases=len(results),
+        unanswerable=len(unanswerable),
+        chunks=chunks,
         top_k=top_k,
-        hit_rate=sum(r.rank is not None for r in results) / count,
-        mrr=sum(1 / r.rank for r in results if r.rank) / count,
-        citation_accuracy=sum(r.cited_expected for r in results) / count,
-        keyword_coverage=sum(r.keyword_coverage for r in results) / count,
+        hit_rate=sum(r.rank is not None for r in answerable) / count,
+        mrr=sum(1 / r.rank for r in answerable if r.rank) / count,
+        citation_accuracy=sum(r.cited_expected for r in answerable) / count,
+        keyword_coverage=sum(r.keyword_coverage for r in answerable) / count,
+        false_refusals=sum(not r.cited_any for r in answerable) / count,
+        refusal_accuracy=(
+            sum(not r.cited_any for r in unanswerable) / len(unanswerable) if unanswerable else None
+        ),
         embedder=embedder,
         model=model,
     )
@@ -83,9 +107,10 @@ def evaluate(
     corpus_dir: Path, cases: Sequence[EvalCase], settings: Settings, top_k: int
 ) -> tuple[list[CaseResult], Summary]:
     services = build_services(settings)
+    chunks = 0
     for path in sorted(corpus_dir.iterdir()):
         if path.is_file():
-            services.documents.ingest(path.name, path.read_bytes())
+            chunks += services.documents.ingest(path.name, path.read_bytes()).chunks
 
     results: list[CaseResult] = []
     for case in cases:
@@ -103,20 +128,32 @@ def evaluate(
                 cited_expected=any(
                     s.cited and s.result.filename == case.expected_source for s in answer.sources
                 ),
+                cited_any=any(s.cited for s in answer.sources),
                 keyword_coverage=keyword_coverage(answer.answer, case.expected_keywords),
                 answer=answer.answer,
             )
         )
 
     return results, summarize(
-        results, top_k, services.retriever.embedder_name, services.chat.model_name
+        results,
+        chunks=chunks,
+        top_k=top_k,
+        embedder=services.retriever.embedder_name,
+        model=services.chat.model_name,
     )
 
 
 def print_report(results: Sequence[CaseResult], summary: Summary) -> None:
-    print(f"Embedder: {summary.embedder} · Model: {summary.model} · top_k={summary.top_k}\n")
+    print(
+        f"Embedder: {summary.embedder} · Model: {summary.model} · "
+        f"{summary.chunks} chunks · top_k={summary.top_k}\n"
+    )
     print(f"{'#':>2}  {'rank':>4}  {'cited':>5}  {'kw':>4}  question")
     for number, r in enumerate(results, start=1):
+        if r.expected_source is None:
+            outcome = "not refused" if r.cited_any else "refused"
+            print(f"{number:>2}  {outcome:>17}  {r.question}")
+            continue
         rank = str(r.rank) if r.rank else "-"
         cited = "yes" if r.cited_expected else "no"
         print(f"{number:>2}  {rank:>4}  {cited:>5}  {r.keyword_coverage:>4.0%}  {r.question}")
@@ -125,6 +162,12 @@ def print_report(results: Sequence[CaseResult], summary: Summary) -> None:
         f"Citation accuracy: {summary.citation_accuracy:.0%} · "
         f"Keyword coverage: {summary.keyword_coverage:.0%}"
     )
+    if summary.refusal_accuracy is not None:
+        print(
+            f"Refusal accuracy: {summary.refusal_accuracy:.0%} "
+            f"({summary.unanswerable} unanswerable questions) · "
+            f"False refusals: {summary.false_refusals:.0%}"
+        )
 
 
 def main(argv: Sequence[str] | None = None) -> int:

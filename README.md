@@ -26,8 +26,8 @@ page.
 - **Streaming** — answers are streamed with Server-Sent Events and can be stopped from the UI.
 - **Pluggable providers** — embeddings (mock, OpenAI, Ollama) and LLMs (mock, OpenAI, Anthropic,
   Ollama) selected by environment variables. The default mock providers run fully offline.
-- **Evaluation** — a labelled question set and a script reporting hit rate@k, MRR, citation accuracy
-  and keyword coverage.
+- **Evaluation** — a labelled question set, including questions the documents cannot answer, and a
+  script reporting hit rate@k, MRR, citation accuracy, keyword coverage and refusals.
 - **Production-minded** — typed configuration, strict typing, 100+ tests, Docker images, compose
   setup and a CI pipeline that builds and smoke-tests the containers.
 
@@ -135,12 +135,20 @@ uv run pytest                                  # unit, API and property-based te
 uv run python -m docs_rag.evaluation --top-k 3 # retrieval and answer quality report
 ```
 
-| Metric (mock providers, bundled set) | Value |
-| ------------------------------------ | ----- |
-| Hit rate@3                           | 100%  |
-| MRR                                  | 0.81  |
-| Citation accuracy                    | 100%  |
-| Keyword coverage                     | 67%   |
+Results with the default mock providers on the bundled synthetic set: 12 short documents (21
+chunks), 24 questions they answer and 10 they do not.
+
+| Metric                                         | Value |
+| ---------------------------------------------- | ----- |
+| Hit rate@3                                     | 71%   |
+| MRR                                            | 0.61  |
+| Citation accuracy                              | 54%   |
+| Keyword coverage                               | 25%   |
+| Refusal accuracy (unanswerable questions)      | 90%   |
+| False refusals (answerable questions declined) | 42%   |
+
+These numbers show what plain word matching achieves and give a baseline for catching regressions;
+the set is small and synthetic, so they say nothing about the quality of real embeddings or LLMs.
 
 CI runs lint, type checks and tests for both apps, then builds the Docker images, starts the stack
 and smoke-tests upload, chat and the frontend.

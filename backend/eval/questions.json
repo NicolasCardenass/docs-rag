@@ -28,5 +28,105 @@
     "question": "Why does retrieval-augmented generation reduce hallucinations?",
     "expected_source": "rag-overview.md",
     "expected_keywords": ["grounded", "retrieved"]
-  }
+  },
+  {
+    "question": "Which gas in the oil indicates arcing inside a transformer?",
+    "expected_source": "transformer-maintenance.md",
+    "expected_keywords": ["acetylene"]
+  },
+  {
+    "question": "What should be checked before re-energizing a transformer that tripped?",
+    "expected_source": "transformer-maintenance.md",
+    "expected_keywords": ["winding resistance", "turns ratio"]
+  },
+  {
+    "question": "How much more power is there if the wind blows twice as fast?",
+    "expected_source": "wind-power.md",
+    "expected_keywords": ["eight times"]
+  },
+  {
+    "question": "What happens to a turbine during a storm?",
+    "expected_source": "wind-power.md",
+    "expected_keywords": ["shuts down"]
+  },
+  {
+    "question": "Which battery chemistry is preferred for stationary storage, and why?",
+    "expected_source": "battery-storage.md",
+    "expected_keywords": ["iron phosphate", "cycles"]
+  },
+  {
+    "question": "How can I make a lithium battery last longer?",
+    "expected_source": "battery-storage.md",
+    "expected_keywords": ["20%", "80%"]
+  },
+  {
+    "question": "What is the difference between a fuse and a circuit breaker?",
+    "expected_source": "circuit-breakers.md",
+    "expected_keywords": ["once", "replaced"]
+  },
+  {
+    "question": "Which device protects people from electric shock?",
+    "expected_source": "circuit-breakers.md",
+    "expected_keywords": ["residual current"]
+  },
+  {
+    "question": "How does HNSW make search faster?",
+    "expected_source": "vector-databases.md",
+    "expected_keywords": ["graph"]
+  },
+  {
+    "question": "Do I have to re-index everything if I switch to another embedding model?",
+    "expected_source": "vector-databases.md",
+    "expected_keywords": ["cannot be compared"]
+  },
+  {
+    "question": "How do I know if my model is overfitting?",
+    "expected_source": "fine-tuning.md",
+    "expected_keywords": ["validation loss"]
+  },
+  {
+    "question": "What does LoRA change compared with training all the weights?",
+    "expected_source": "fine-tuning.md",
+    "expected_keywords": ["freezes", "matrices"]
+  },
+  {
+    "question": "My coffee tastes bitter, what should I change?",
+    "expected_source": "coffee-brewing.md",
+    "expected_keywords": ["coarser"]
+  },
+  {
+    "question": "How hot should the water be for filter coffee?",
+    "expected_source": "coffee-brewing.md",
+    "expected_keywords": ["92", "96"]
+  },
+  {
+    "question": "When should I replace the chain on my bike?",
+    "expected_source": "bicycle-care.md",
+    "expected_keywords": ["0.75%"]
+  },
+  {
+    "question": "Where can I find the right tyre pressure?",
+    "expected_source": "bicycle-care.md",
+    "expected_keywords": ["side of the tyre"]
+  },
+  {
+    "question": "How many vacation days do employees get?",
+    "expected_source": "company-handbook.md",
+    "expected_keywords": ["25 days"]
+  },
+  {
+    "question": "How often can I work from home?",
+    "expected_source": "company-handbook.md",
+    "expected_keywords": ["three days"]
+  },
+  { "question": "Who won the 1998 World Cup?", "expected_source": null },
+  { "question": "What is the capital of Mongolia?", "expected_source": null },
+  { "question": "How do I renew my passport?", "expected_source": null },
+  { "question": "Which planet has the most moons?", "expected_source": null },
+  { "question": "Who wrote Don Quixote?", "expected_source": null },
+  { "question": "What is the best time of the year to visit Japan?", "expected_source": null },
+  { "question": "How much does a solar panel cost?", "expected_source": null },
+  { "question": "Who invented the transformer?", "expected_source": null },
+  { "question": "How many employees does Example Labs have?", "expected_source": null },
+  { "question": "Which country produces the most wind power?", "expected_source": null }
 ]
