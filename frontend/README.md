@@ -10,7 +10,7 @@ the [backend API](../backend/README.md).
 
 ## Development
 
-Requirements: Node.js 22+ and the backend running (by default on `http://localhost:8000`).
+Requirements: Node.js 22.13+ (or 24+) and the backend running (by default on `http://localhost:8000`).
 
 ```bash
 cd frontend

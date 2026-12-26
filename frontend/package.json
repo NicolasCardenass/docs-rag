@@ -38,6 +38,6 @@
   "license": "MIT",
   "author": "Nicolas Cardenas",
   "engines": {
-    "node": ">=22"
+    "node": "^22.13.0 || >=24.0.0"
   }
 }
