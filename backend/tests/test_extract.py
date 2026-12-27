@@ -70,6 +70,22 @@ def test_reports_corrupted_pdf() -> None:
         extract_text("broken.pdf", b"%PDF-1.7 this is not really a pdf")
 
 
+def test_refuses_pdf_encrypted_with_aes() -> None:
+    # The encryption dictionary (AES-256) is enough: the file is refused before any decryption.
+    zeros = b"<" + b"00" * 48 + b">"
+    encryption = (
+        b"/Encrypt << /Filter /Standard /V 5 /R 6 /Length 256 /P -4"
+        b" /CF << /StdCF << /CFM /AESV3 /AuthEvent /DocOpen /Length 32 >> >>"
+        b" /StmF /StdCF /StrF /StdCF /O %b /U %b /OE <%b> /UE <%b> /Perms <%b> >>"
+        % (zeros, zeros, b"00" * 32, b"00" * 32, b"00" * 16)
+    )
+    data = make_pdf("Secret text.").replace(b"trailer\n<<", b"trailer\n<<\n" + encryption)
+    assert encryption in data
+
+    with pytest.raises(ExtractionError, match=r"Could not read PDF 'secret\.pdf': .* AES"):
+        extract_text("secret.pdf", data)
+
+
 def test_normalize_whitespace_keeps_paragraphs() -> None:
     raw = "Line  one \t\n\n\n\nLine\x00 two  \r\nend"
     assert normalize_whitespace(raw) == "Line one\n\nLine two\nend"

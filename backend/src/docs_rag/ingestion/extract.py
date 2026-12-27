@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import PurePath
 
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
+from pypdf.errors import DependencyError, PdfReadError
 
 SUPPORTED_EXTENSIONS = frozenset({".pdf", ".txt", ".md", ".markdown"})
 
@@ -78,6 +78,12 @@ def _extract_pdf(data: bytes, filename: str) -> list[PageText]:
         raw_pages = [page.extract_text() or "" for page in reader.pages]
     except (PdfReadError, ValueError) as exc:
         raise ExtractionError(f"Could not read PDF '{filename}': {exc}") from exc
+    except DependencyError as exc:
+        # pypdf needs an extra package for these, and AES is by far the most common.
+        raise ExtractionError(
+            f"Could not read PDF '{filename}': it is encrypted with AES or uses another feature "
+            "that is not supported. Save a copy without encryption and upload it"
+        ) from exc
     return [
         PageText(number=number, text=normalize_whitespace(raw))
         for number, raw in enumerate(raw_pages, start=1)
