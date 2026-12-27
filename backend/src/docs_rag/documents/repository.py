@@ -26,7 +26,9 @@ class DocumentRepository:
 
     Small and dependency-free, which is enough for a single-process app.
     Writes go to a temporary file that is then atomically renamed, so a
-    crash never leaves a half-written file behind.
+    crash never leaves a half-written file behind. The records in memory are
+    replaced, never modified, and only once the file is saved: a failed write
+    changes nothing, and other threads can read them without the lock.
     """
 
     def __init__(self, path: Path) -> None:
@@ -46,19 +48,19 @@ class DocumentRepository:
 
     def add(self, record: DocumentRecord) -> None:
         with self._lock:
-            self._records[record.id] = record
-            self._save()
+            self._save({**self._records, record.id: record})
 
     def delete(self, document_id: str) -> bool:
         with self._lock:
-            if self._records.pop(document_id, None) is None:
+            if document_id not in self._records:
                 return False
-            self._save()
+            self._save({id_: r for id_, r in self._records.items() if id_ != document_id})
             return True
 
-    def _save(self) -> None:
+    def _save(self, records: dict[str, DocumentRecord]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
-        payload = _RECORDS.dump_json(list(self._records.values()), indent=2)
+        payload = _RECORDS.dump_json(list(records.values()), indent=2)
         tmp.write_bytes(payload)
         os.replace(tmp, self._path)
+        self._records = records

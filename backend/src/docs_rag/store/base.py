@@ -33,7 +33,13 @@ class VectorStore(Protocol):
         filename: str,
         chunks: Sequence[Chunk],
         embeddings: Sequence[Vector],
-    ) -> None: ...
+    ) -> None:
+        """Store the chunks of a document.
+
+        Large documents are written in batches, so a failure can leave part of
+        the chunks behind: call ``delete_document`` to remove them.
+        """
+        ...
 
     def search(
         self,
@@ -44,6 +50,10 @@ class VectorStore(Protocol):
 
     def delete_document(self, document_id: str) -> int:
         """Delete every chunk of a document and return how many were removed."""
+        ...
+
+    def document_ids(self) -> set[str]:
+        """Return the documents that have at least one chunk."""
         ...
 
     def count(self, document_id: str | None = None) -> int: ...

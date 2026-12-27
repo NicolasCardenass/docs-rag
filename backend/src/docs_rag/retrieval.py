@@ -2,16 +2,28 @@
 
 from collections.abc import Sequence
 
+from docs_rag.documents.repository import DocumentRepository
 from docs_rag.embeddings import Embedder
 from docs_rag.store import SearchResult, VectorStore
 
 
 class Retriever:
-    """Finds the chunks most relevant to a natural-language query."""
+    """Finds the chunks most relevant to a natural-language query.
 
-    def __init__(self, embedder: Embedder, store: VectorStore, default_top_k: int) -> None:
+    Only documents in the repository are searched, so an upload in progress
+    or one that failed halfway is never cited.
+    """
+
+    def __init__(
+        self,
+        embedder: Embedder,
+        store: VectorStore,
+        repository: DocumentRepository,
+        default_top_k: int,
+    ) -> None:
         self._embedder = embedder
         self._store = store
+        self._repository = repository
         self.default_top_k = default_top_k
 
     @property
@@ -29,4 +41,7 @@ class Retriever:
         if not query:
             return []
         embedding = self._embedder.embed_query(query)
-        return self._store.search(embedding, top_k or self.default_top_k, document_ids)
+        listed = [record.id for record in self._repository.list()]
+        if document_ids is not None:
+            listed = [id_ for id_ in listed if id_ in document_ids]
+        return self._store.search(embedding, top_k or self.default_top_k, listed)

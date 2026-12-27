@@ -1,5 +1,6 @@
 """Document ingestion use cases: upload, list and delete."""
 
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -8,6 +9,8 @@ from docs_rag.embeddings import Embedder
 from docs_rag.ingestion import chunk_document, extract_text
 from docs_rag.store import VectorStore
 
+logger = logging.getLogger(__name__)
+
 
 class DocumentTooLargeError(Exception):
     def __init__(self, size: int, limit: int) -> None:
@@ -15,7 +18,13 @@ class DocumentTooLargeError(Exception):
 
 
 class DocumentService:
-    """Coordinates extraction, chunking, embedding and storage of documents."""
+    """Coordinates extraction, chunking, embedding and storage of documents.
+
+    A document exists while it is in the repository: it is added there after
+    its chunks and removed before them. Chunks left behind by an operation
+    that stopped halfway are never searched, and ``remove_leftovers`` deletes
+    them.
+    """
 
     def __init__(
         self,
@@ -58,12 +67,11 @@ class DocumentService:
             chunks=len(chunks),
             created_at=datetime.now(UTC),
         )
-        self._store.add_chunks(record.id, filename, chunks, embeddings)
         try:
+            self._store.add_chunks(record.id, filename, chunks, embeddings)
             self._repository.add(record)
         except Exception:
-            # Keep the store and the repository consistent.
-            self._store.delete_document(record.id)
+            self._delete_chunks(record.id)
             raise
         return record
 
@@ -75,7 +83,31 @@ class DocumentService:
 
     def delete(self, document_id: str) -> bool:
         """Remove a document and its chunks. Returns False if it did not exist."""
-        if self._repository.get(document_id) is None:
+        if not self._repository.delete(document_id):
             return False
-        self._store.delete_document(document_id)
-        return self._repository.delete(document_id)
+        self._delete_chunks(document_id)
+        return True
+
+    def remove_leftovers(self) -> None:
+        """Delete chunks of documents that are not in the repository.
+
+        Call it before serving requests: an upload in progress has such chunks.
+        They do no harm, so a failure (the disk may still be full) is only logged.
+        """
+        listed = {record.id: record.chunks for record in self._repository.list()}
+        try:
+            if self._store.count() == sum(listed.values()):
+                return
+            leftovers = self._store.document_ids() - listed.keys()
+        except Exception:
+            logger.exception("Could not look for leftover chunks")
+            return
+        for document_id in leftovers:
+            self._delete_chunks(document_id)
+
+    def _delete_chunks(self, document_id: str) -> None:
+        """Delete chunks that no search can reach any more, so a failure is not an error."""
+        try:
+            self._store.delete_document(document_id)
+        except Exception:
+            logger.exception("Could not delete the chunks of document %s", document_id)

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import chromadb
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from docs_rag.embeddings import MockEmbedder
 from docs_rag.ingestion import Chunk
 from docs_rag.store import ChromaVectorStore, VectorStoreError
+from docs_rag.store.chroma import WRITE_BATCH_SIZE
 
 EMBEDDER = MockEmbedder()
 
@@ -65,6 +67,62 @@ def test_delete_document_removes_only_its_chunks(store: ChromaVectorStore) -> No
     assert store.delete_document("solar") == 0
     assert store.count() == 1
     assert store.count("cooking") == 1
+
+
+def test_large_documents_are_written_and_deleted_in_batches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = chromadb.PersistentClient(path=str(tmp_path))
+    store = ChromaVectorStore(client, EMBEDDER.name)
+    sizes: dict[str, list[int]] = {"add": [], "delete": []}
+    for name, calls in sizes.items():
+        write = getattr(store._collection, name)
+
+        def record(write: Any = write, calls: list[int] = calls, **kwargs: Any) -> None:
+            calls.append(len(kwargs["ids"]))
+            write(**kwargs)
+
+        monkeypatch.setattr(store._collection, name, record)
+
+    total = client.get_max_batch_size() + 1  # one more than Chroma accepts at once
+    chunks = [Chunk(index=i, page=1, start=0, text="text") for i in range(total)]
+    store.add_chunks("big", "big.txt", chunks, [[1.0, float(i)] for i in range(total)])
+
+    assert store.count("big") == total
+    assert store.delete_document("big") == total
+    assert store.count() == 0
+    for calls in sizes.values():
+        assert sum(calls) == total
+        assert max(calls) <= WRITE_BATCH_SIZE
+
+
+def test_batches_respect_a_smaller_limit_of_the_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = chromadb.PersistentClient(path=str(tmp_path))
+    monkeypatch.setattr(client, "get_max_batch_size", lambda: 2)
+
+    store = ChromaVectorStore(client, EMBEDDER.name)
+
+    assert list(store._batches(5)) == [slice(0, 2), slice(2, 4), slice(4, 6)]
+
+
+def test_document_ids_are_read_in_pages(
+    store: ChromaVectorStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get = store._collection.get
+    sizes: list[int] = []
+
+    def record(**kwargs: Any) -> Any:
+        page = get(**kwargs)
+        sizes.append(len(page["ids"]))
+        return page
+
+    monkeypatch.setattr("docs_rag.store.chroma.READ_BATCH_SIZE", 2)
+    monkeypatch.setattr(store._collection, "get", record)
+
+    assert store.document_ids() == {"solar", "cooking"}
+    assert sizes == [2, 1]
 
 
 def test_data_persists_across_instances(tmp_path: Path) -> None:

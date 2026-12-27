@@ -1,10 +1,13 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from docs_rag.config import Settings
+from docs_rag.documents import DocumentRepository
 from docs_rag.main import create_app
+from docs_rag.store import ChromaVectorStore
 
 TEXT = (
     "Docs RAG indexes documents for question answering.\n\n"
@@ -72,6 +75,65 @@ def test_upload_errors(
     assert response.status_code == status
     assert detail in response.json()["detail"]
     assert client.get("/documents").json() == []
+
+
+def test_a_failure_while_indexing_leaves_no_partial_document(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = upload(client, "a.txt", TEXT.encode())
+    store = client.app.state.document_service._store  # type: ignore[attr-defined]
+    add = store._collection.add
+    counts: list[int] = []
+
+    def fail_on_second_batch(**kwargs: Any) -> None:
+        if counts:
+            counts.append(store.count())
+            raise RuntimeError("disk full")
+        add(**kwargs)
+        counts.append(store.count())
+
+    monkeypatch.setattr(store._collection, "add", fail_on_second_batch)
+    text = b"Inverters convert direct current. " * 8000  # more than one batch
+    with pytest.raises(RuntimeError, match="disk full"):
+        client.post("/documents", files={"file": ("big.txt", text)})
+
+    assert len(counts) == 2
+    assert counts[1] > store.count() == kept["chunks"]
+    assert client.get("/documents").json() == [kept]
+    assert DocumentRepository(settings.data_dir / "documents.json").get(str(kept["id"]))
+
+
+def test_chunks_that_could_not_be_deleted_are_never_found(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a full disk, neither the upload nor its cleanup nor a deletion can finish."""
+
+    def fail(*_: object, **__: object) -> None:
+        raise RuntimeError("disk full")
+
+    kept = upload(client, "solar.txt", b"Solar panels convert light.")
+    deleted = upload(client, "wind.txt", b"Wind turbines convert wind.")
+    store = client.app.state.document_service._store  # type: ignore[attr-defined]
+    with monkeypatch.context() as patch:
+        patch.setattr(store._collection, "delete", fail)
+        assert client.delete(f"/documents/{deleted['id']}").status_code == 204
+        patch.setattr(DocumentRepository, "add", fail)
+        with pytest.raises(RuntimeError, match="disk full"):
+            client.post("/documents", files={"file": ("hydro.txt", b"Water turbines.")})
+    assert store.count() == 3
+
+    results = client.post("/search", json={"query": "wind and water turbines"}).json()["results"]
+    assert [result["document_id"] for result in results] == [kept["id"]]
+    chosen = {"query": "wind turbines", "document_ids": [deleted["id"]]}
+    assert client.post("/search", json=chosen).json()["results"] == []
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ChromaVectorStore, "count", fail)
+        create_app(settings)  # The disk is still full, but the server starts.
+
+    create_app(settings)  # The next start deletes them.
+    assert store.count() == store.count(str(kept["id"])) == 1
+    assert client.get("/documents").json() == [kept]
 
 
 def test_rejects_files_over_the_size_limit(tmp_path: Path) -> None:

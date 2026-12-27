@@ -19,9 +19,10 @@ router = APIRouter(prefix="/documents", tags=["documents"])
         502: {"description": "Embedding provider failed"},
     },
 )
-async def upload_document(file: UploadFile, service: DocumentServiceDep) -> DocumentRecord:
+def upload_document(file: UploadFile, service: DocumentServiceDep) -> DocumentRecord:
     """Extract, chunk and embed a PDF, TXT or Markdown file."""
-    data = await file.read()
+    # Not async: FastAPI runs it in a thread, so other requests do not wait for the indexing.
+    data = file.file.read()
     filename = file.filename or "document"
     try:
         return service.ingest(filename, data)

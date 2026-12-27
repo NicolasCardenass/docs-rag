@@ -45,7 +45,8 @@ def build_services(settings: Settings) -> Services:
         chunk_overlap=settings.chunk_overlap,
         max_upload_bytes=settings.max_upload_bytes,
     )
-    retriever = Retriever(embedder, store, settings.top_k)
+    documents.remove_leftovers()
+    retriever = Retriever(embedder, store, repository, settings.top_k)
     chat = ChatService(retriever, create_chat_model(settings))
     return Services(documents=documents, retriever=retriever, chat=chat)
 
