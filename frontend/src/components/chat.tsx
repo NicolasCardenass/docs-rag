@@ -43,6 +43,12 @@ export function Chat({ hasDocuments }: ChatProps) {
           patch(id, () => ({ answer: event.answer, cited: event.cited, status: "done" }));
         else patch(id, () => ({ status: "error", error: event.detail }));
       }
+      // The connection can close before the server says that the answer is complete.
+      patch(id, (t) =>
+        t.status === "streaming"
+          ? { status: "error", error: "The connection closed before the end of the answer." }
+          : {},
+      );
     } catch (error) {
       if (controller.signal.aborted) patch(id, () => ({ status: "stopped" }));
       else

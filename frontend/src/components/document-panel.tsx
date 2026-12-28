@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   ApiError,
   deleteDocument,
@@ -30,19 +30,17 @@ export function DocumentPanel({ onDocumentsChange }: DocumentPanelProps) {
   const [dragging, setDragging] = useState(false);
   const inputId = useId();
 
-  const update = useCallback(
-    (next: DocumentRecord[]) => {
-      setDocuments(next);
-      onDocumentsChange?.(next);
-    },
-    [onDocumentsChange],
-  );
+  useEffect(() => onDocumentsChange?.(documents), [documents, onDocumentsChange]);
 
   useEffect(() => {
     const controller = new AbortController();
     listDocuments(controller.signal)
       .then((loaded) => {
-        update(loaded);
+        // Keep what was uploaded while the list was loading.
+        setDocuments((current) => [
+          ...current.filter(({ id }) => !loaded.some((document) => document.id === id)),
+          ...loaded,
+        ]);
         setStatus("loaded");
       })
       .catch((err: unknown) => {
@@ -51,25 +49,25 @@ export function DocumentPanel({ onDocumentsChange }: DocumentPanelProps) {
         setStatus("failed");
       });
     return () => controller.abort();
-  }, [update]);
+  }, []);
 
   async function upload(files: FileList | File[]) {
     setError(null);
     const list = Array.from(files);
     setUploading((current) => [...current, ...list.map((f) => f.name)]);
-    const added: DocumentRecord[] = [];
     const failures: string[] = [];
     // Upload one at a time: indexing is CPU/API bound on the server anyway.
     for (const file of list) {
       try {
-        added.push(await uploadDocument(file));
+        const added = await uploadDocument(file);
+        // Another upload or a delete may have changed the list in the meantime.
+        setDocuments((current) => [added, ...current]);
       } catch (err) {
         failures.push(`${file.name}: ${errorText(err)}`);
       } finally {
         setUploading((current) => current.filter((name) => name !== file.name));
       }
     }
-    if (added.length) update([...added.reverse(), ...documents]);
     if (failures.length) setError(failures.join("\n"));
   }
 
@@ -77,7 +75,7 @@ export function DocumentPanel({ onDocumentsChange }: DocumentPanelProps) {
     setError(null);
     try {
       await deleteDocument(document.id);
-      update(documents.filter((d) => d.id !== document.id));
+      setDocuments((current) => current.filter((d) => d.id !== document.id));
     } catch (err) {
       setError(errorText(err));
     }

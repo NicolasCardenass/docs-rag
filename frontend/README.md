@@ -55,4 +55,5 @@ npm run test:e2e
 They need [uv](https://docs.astral.sh/uv/): Playwright starts the real API with the offline mock
 providers on port 4810 and a production build of this app on port 4811. `e2e/citations.spec.ts` goes
 from a sentence to its source and back with the keyboard; `e2e/a11y.spec.ts` runs axe-core on the
-page's states, from loading to errors, in both themes, at desktop and phone sizes.
+page's states, from loading to errors, in both themes, at desktop and phone sizes;
+`e2e/interruptions.spec.ts` overlaps uploads and deletes and cuts an answer short.

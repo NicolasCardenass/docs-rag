@@ -154,7 +154,7 @@ uv run python -m docs_rag.evaluation --top-k 3 # retrieval and answer quality re
 
 cd ../frontend
 npx playwright install chromium                # once
-npm run test:e2e                               # citations and accessibility in the browser
+npm run test:e2e                               # browser tests
 ```
 
 Results with the default mock providers on the bundled synthetic set: 12 short documents (21
@@ -221,7 +221,7 @@ docs-rag/
 │   ├── src/components/   # Documents panel, chat, answers and their sources
 │   ├── src/lib/          # Typed API client, SSE parser, citations, helpers
 │   ├── src/styles/       # Colors, type and spacing
-│   └── e2e/              # Browser tests: citations and accessibility
+│   └── e2e/              # Browser tests: citations, accessibility, interruptions
 ├── compose.yaml
 └── .github/workflows/ci.yml
 ```
